@@ -218,12 +218,25 @@
       (utils.info (.. "Copied username for " path)))
     (utils.error (.. "No username found in " path))))
 
+(fn M.branches [picker]
+  "Open the branches picker for the password store"
+
+  (if (and picker picker.close) (picker:close))
+
+  (local snacks-picker (require :snacks.picker))
+
+  (snacks-picker.git_branches {:cwd (utils.get-password-store-dir)}))
+
 (fn M.log []
   "Show the git log for the password store"
 
   (local snacks-picker (require :snacks.picker))
 
-  (snacks-picker.git_log {:cwd (utils.get-password-store-dir)}))
+  (snacks-picker.git_log {:title "Git Log (<C-b> branches)"
+                           :cwd (utils.get-password-store-dir)
+                           :win {:input {:keys {:<c-b> (tx :branches {:mode [:i :n]
+                                                                      :desc "Open branches picker"})}}}
+                           :actions {:branches M.branches}}))
 
 (fn auto-close-picker [action]
   (fn [picker entry]
@@ -248,7 +261,7 @@
     (utils.error "snacks.nvim is required to run the picker")
     (lua :return))
 
-  (snacks-picker.pick {:title "Password Store (<CR> password, <C-x> delete, <C-e> edit, <C-i> insert, <C-l> log, <C-s> username, <C-o> otp)"
+  (snacks-picker.pick {:title "Password Store (<CR> password, <C-x> delete, <C-e> edit, <C-i> insert, <C-l> log, <C-s> username, <C-o> otp, <C-p> all, <C-b> branches)"
                        :pattern pattern
                        :items (utils.list-passwords)
                        :format :text
@@ -260,7 +273,8 @@
                                              :<c-l> (tx :log {:mode [:i :n] :desc "Show password store git log"})
                                               :<c-o> (tx :otp-copy {:mode [:i :n] :desc "Copy OTP code and close picker"})
                                               :<c-s> (tx :username-copy {:mode [:i :n] :desc "Copy username"})
-                                              :<c-b> (tx :copy-all {:mode [:i :n] :desc "Copy all lines"})}}}
+                                              :<c-p> (tx :copy-all {:mode [:i :n] :desc "Copy all lines"})
+                                              :<c-b> (tx :branches {:mode [:i :n] :desc "Open branches picker"})}}}
                        :confirm :copy
                        :actions {:rename M.rename
                                  :insert M.insert
@@ -270,6 +284,7 @@
                                   :otp-copy M.otp-copy
                                   :username-copy M.username-copy
                                   :copy M.copy
-                                 :copy-all M.copy-all}}))
+                                  :copy-all M.copy-all
+                                  :branches M.branches}}))
 
 M

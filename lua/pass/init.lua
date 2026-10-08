@@ -203,16 +203,24 @@ M["username-copy"] = function(picker, entry)
     return utils.error(("No username found in " .. path))
   end
 end
+M.branches = function(picker)
+  if (picker and picker.close) then
+    picker:close()
+  else
+  end
+  local snacks_picker = require("snacks.picker")
+  return snacks_picker.git_branches({cwd = utils["get-password-store-dir"]()})
+end
 M.log = function()
   local snacks_picker = require("snacks.picker")
-  return snacks_picker.git_log({cwd = utils["get-password-store-dir"]()})
+  return snacks_picker.git_log({title = "Git Log (<C-b> branches)", cwd = utils["get-password-store-dir"](), win = {input = {keys = {["<c-b>"] = {"branches", mode = {"i", "n"}, desc = "Open branches picker"}}}}, actions = {branches = M.branches}})
 end
 local function auto_close_picker(action)
-  local function _32_(picker, entry)
+  local function _33_(picker, entry)
     picker:close()
     return action(entry)
   end
-  return _32_
+  return _33_
 end
 M.insert = function(picker)
   local pattern = ((picker and picker.finder.filter.pattern) or "")
@@ -220,10 +228,10 @@ M.insert = function(picker)
     picker:close()
   else
   end
-  local function _34_(new_path)
+  local function _35_(new_path)
     return M.edit(picker, {text = new_path})
   end
-  return vim.ui.input({prompt = "New password's path: ", default = pattern}, _34_)
+  return vim.ui.input({prompt = "New password's path: ", default = pattern}, _35_)
 end
 M.open = function(pattern)
   local ok_3f, snacks_picker = pcall(require, "snacks.picker")
@@ -232,6 +240,6 @@ M.open = function(pattern)
     return
   else
   end
-  return snacks_picker.pick({title = "Password Store (<CR> password, <C-x> delete, <C-e> edit, <C-i> insert, <C-l> log, <C-s> username, <C-o> otp)", pattern = pattern, items = utils["list-passwords"](), format = "text", layout = {preset = "select"}, win = {input = {keys = {["<c-r>"] = {"rename", mode = {"i", "n"}, desc = "Rename entry"}, ["<c-x>"] = {"delete", mode = {"i", "n"}, desc = "Delete entry"}, ["<c-e>"] = {"edit", mode = {"i", "n"}, desc = "Edit entry"}, ["<c-i>"] = {"insert", mode = {"i", "n"}, desc = "Insert new password"}, ["<c-l>"] = {"log", mode = {"i", "n"}, desc = "Show password store git log"}, ["<c-o>"] = {"otp-copy", mode = {"i", "n"}, desc = "Copy OTP code and close picker"}, ["<c-s>"] = {"username-copy", mode = {"i", "n"}, desc = "Copy username"}, ["<c-b>"] = {"copy-all", mode = {"i", "n"}, desc = "Copy all lines"}}}}, confirm = "copy", actions = {rename = M.rename, insert = M.insert, edit = M.edit, delete = M.delete, log = auto_close_picker(M.log), ["otp-copy"] = M["otp-copy"], ["username-copy"] = M["username-copy"], copy = M.copy, ["copy-all"] = M["copy-all"]}})
+  return snacks_picker.pick({title = "Password Store (<CR> password, <C-x> delete, <C-e> edit, <C-i> insert, <C-l> log, <C-s> username, <C-o> otp, <C-p> all, <C-b> branches)", pattern = pattern, items = utils["list-passwords"](), format = "text", layout = {preset = "select"}, win = {input = {keys = {["<c-r>"] = {"rename", mode = {"i", "n"}, desc = "Rename entry"}, ["<c-x>"] = {"delete", mode = {"i", "n"}, desc = "Delete entry"}, ["<c-e>"] = {"edit", mode = {"i", "n"}, desc = "Edit entry"}, ["<c-i>"] = {"insert", mode = {"i", "n"}, desc = "Insert new password"}, ["<c-l>"] = {"log", mode = {"i", "n"}, desc = "Show password store git log"}, ["<c-o>"] = {"otp-copy", mode = {"i", "n"}, desc = "Copy OTP code and close picker"}, ["<c-s>"] = {"username-copy", mode = {"i", "n"}, desc = "Copy username"}, ["<c-p>"] = {"copy-all", mode = {"i", "n"}, desc = "Copy all lines"}, ["<c-b>"] = {"branches", mode = {"i", "n"}, desc = "Open branches picker"}}}}, confirm = "copy", actions = {rename = M.rename, insert = M.insert, edit = M.edit, delete = M.delete, log = auto_close_picker(M.log), ["otp-copy"] = M["otp-copy"], ["username-copy"] = M["username-copy"], copy = M.copy, ["copy-all"] = M["copy-all"], branches = M.branches}})
 end
 return M

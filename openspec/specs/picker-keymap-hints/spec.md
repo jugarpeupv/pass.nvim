@@ -13,7 +13,8 @@ in the picker title naming the main actions and their keys.
 #### Scenario: Legend visible on open
 - **WHEN** the user opens the password picker
 - **THEN** the picker title names the keys `<CR>`, `<C-x>`, `<C-e>`,
-  `<C-i>`, `<C-l>`, `<C-s>`, and `<C-o>` alongside their actions
+  `<C-i>`, `<C-l>`, `<C-s>`, `<C-o>`, `<C-p>`, and `<C-b>` alongside
+  their actions
 
 ### Requirement: `?` shows full keymap help
 Every picker keymap SHALL carry a short description, so pressing `?` in

@@ -36,13 +36,18 @@ While in the picker, the following mappings are available:
 | Key     | Action                                      |
 | ---     | ---                                         |
 | `<CR>`  | Copy first line to clipboard                |
-| `<C-b>` | Copy all lines to clipboard                 |
+| `<C-p>` | Copy all lines to clipboard                 |
 | `<C-o>` | Copy OTP code to clipboard and close the picker |
+| `<C-s>` | Copy username to clipboard                     |
 | `<C-e>` | Edit entry                                  |
 | `<C-r>` | Rename entry                                |
 | `<C-x>` | Delete entry                                |
 | `<C-i>` | Insert new password                         |
 | `<C-l>` | Show password store git log                 |
+| `<C-b>` | Open branches picker                          |
+
+While in the git log picker, `<C-b>` opens the branches picker;
+confirming a branch checks it out, returning to the newest commits.
 
 ## Requirements & Caveats
 

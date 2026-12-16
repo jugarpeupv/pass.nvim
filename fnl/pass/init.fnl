@@ -263,7 +263,7 @@
 
   (snacks-picker.pick {:title "Password Store (<CR> password, <C-x> delete, <C-e> edit, <C-i> insert, <C-l> log, <C-s> username, <C-o> otp, <C-p> all, <C-b> branches)"
                        :pattern pattern
-                       :items (utils.list-passwords)
+                       :finder utils.password-finder
                        :format :text
                        :layout {:preset :select}
 :win {:input {:keys {:<c-r> (tx :rename {:mode [:i :n] :desc "Rename entry"})

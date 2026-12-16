@@ -83,22 +83,70 @@ M["get-password-store-dir"] = function()
     return (dir .. "/")
   end
 end
-M["list-passwords"] = function()
-  local store_dir = M["get-password-store-dir"]()
-  local extension = ".gpg$"
-  local files
-  local function _12_(name)
-    return name:match(extension)
+local password_list_cache = nil
+local function walk_passwords(dir, emit)
+  if (vim.fn.isdirectory(dir) == 1) then
+    for name, entry_type in vim.fs.dir(dir) do
+      if not name:match("^%.") then
+        local path = (dir .. name)
+        if (entry_type == "directory") then
+          walk_passwords((path .. "/"), emit)
+        else
+          if name:match("%.gpg$") then
+            emit(path)
+          else
+          end
+        end
+      else
+      end
+    end
+    return nil
+  else
+    return nil
   end
-  files = vim.fs.find(_12_, {path = store_dir, limit = math.huge})
-  local function _13_(file)
-    return {text = string.gsub(string.sub(file, (#store_dir + 1), #file), extension, "")}
-  end
-  return vim.tbl_map(_13_, files)
 end
-local function run(_14_)
-  local cmd = _14_.cmd
-  local stdin = _14_.stdin
+local function password_item(store_dir, file)
+  return {text = string.gsub(string.sub(file, (#store_dir + 1), #file), "%.gpg$", "")}
+end
+M["list-passwords"] = function()
+  if (password_list_cache == nil) then
+    local store_dir = M["get-password-store-dir"]()
+    local items = {}
+    local function _16_(file)
+      return table.insert(items, password_item(store_dir, file))
+    end
+    walk_passwords(store_dir, _16_)
+    password_list_cache = items
+  else
+  end
+  return password_list_cache
+end
+M["invalidate-password-list"] = function()
+  password_list_cache = nil
+  return nil
+end
+M["password-finder"] = function(_opts, _ctx)
+  if (password_list_cache == nil) then
+    local function _18_(cb)
+      local store_dir = M["get-password-store-dir"]()
+      local items = {}
+      local function _19_(file)
+        local item = password_item(store_dir, file)
+        table.insert(items, item)
+        return cb(item)
+      end
+      walk_passwords(store_dir, _19_)
+      password_list_cache = items
+      return nil
+    end
+    return _18_
+  else
+    return password_list_cache
+  end
+end
+local function run(_21_)
+  local cmd = _21_.cmd
+  local stdin = _21_.stdin
   local result = vim.system(cmd, {text = true, stdin = stdin}):wait()
   if (result.code == 0) then
     return result.stdout:gsub("\n$", "")
@@ -117,13 +165,19 @@ M.otp = function(path)
   return run({cmd = {"pass", "otp", path}})
 end
 M["save-content"] = function(path, content)
-  return run({cmd = {"pass", "insert", "-m", "-f", path}, stdin = content})
+  local result = run({cmd = {"pass", "insert", "-m", "-f", path}, stdin = content})
+  M["invalidate-password-list"]()
+  return result
 end
 M.mv = function(old_name, new_name)
-  return run({cmd = {"pass", "mv", old_name, new_name}})
+  local result = run({cmd = {"pass", "mv", old_name, new_name}})
+  M["invalidate-password-list"]()
+  return result
 end
 M.rm = function(path)
-  return run({cmd = {"pass", "rm", "-f", path}})
+  local result = run({cmd = {"pass", "rm", "-f", path}})
+  M["invalidate-password-list"]()
+  return result
 end
 M["disable-backup-options"] = function()
   vim.opt_local.backup = false

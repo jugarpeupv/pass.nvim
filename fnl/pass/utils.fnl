@@ -76,21 +76,54 @@
       dir
       (.. dir "/"))))
 
+(var password-list-cache nil)
+
+(fn walk-passwords [dir emit]
+  "Recursively walk dir, calling emit for each .gpg file.
+   Dot-directories (e.g. .git) are skipped."
+  (when (= (vim.fn.isdirectory dir) 1)
+    (each [name entry-type (vim.fs.dir dir)]
+      (when (not (name:match "^%."))
+        (let [path (.. dir name)]
+          (if (= entry-type :directory)
+            (walk-passwords (.. path "/") emit)
+            (when (name:match "%.gpg$")
+              (emit path))))))))
+
+(fn password-item [store-dir file]
+  {:text (-> file
+             (string.sub (+ (length store-dir) 1)
+                         (length file))
+             (string.gsub "%.gpg$" ""))})
+
 (fn M.list-passwords []
-  (local store-dir (M.get-password-store-dir))
-  (local extension ".gpg$")
+  "Return the cached list of password entries, scanning on first use."
+  (when (= password-list-cache nil)
+    (local store-dir (M.get-password-store-dir))
+    (local items [])
+    (walk-passwords store-dir
+                    (fn [file]
+                      (table.insert items (password-item store-dir file))))
+    (set password-list-cache items))
+  password-list-cache)
 
-  (local files (vim.fs.find
-                 (fn [name] (name:match extension))
-                 {:path store-dir
-                  :limit math.huge}))
+(fn M.invalidate-password-list []
+  "Drop the cached list so the next open rescans the store."
+  (set password-list-cache nil))
 
-  (vim.tbl_map (fn [file]
-                 {:text (-> file
-                            (string.sub (+ (length store-dir) 1)
-                                        (length file))
-                            (string.gsub extension ""))})
-               files))
+(fn M.password-finder [_opts _ctx]
+  "Picker finder: cached list when warm, async scan on first open."
+  (if (= password-list-cache nil)
+    (fn [cb]
+      (local store-dir (M.get-password-store-dir))
+      (local items [])
+      (walk-passwords store-dir
+                      (fn [file]
+                        (local item (password-item store-dir file))
+                        (table.insert items item)
+                        (cb item)))
+      (set password-list-cache items))
+    password-list-cache))
 
 (fn run [{: cmd : stdin}]
   (local result (-> cmd
@@ -117,16 +150,22 @@
 
 (fn M.save-content [path content]
   "Insert or update a password"
-  (run {:cmd [:pass :insert :-m :-f path]
-        :stdin content}))
+  (local result (run {:cmd [:pass :insert :-m :-f path]
+                      :stdin content}))
+  (M.invalidate-password-list)
+  result)
 
 (fn M.mv [old-name new-name]
   "Renames or moves old-path to new-path"
-  (run {:cmd [:pass :mv old-name new-name]}))
+  (local result (run {:cmd [:pass :mv old-name new-name]}))
+  (M.invalidate-password-list)
+  result)
 
 (fn M.rm [path]
   "Remove existing password or directory"
-  (run {:cmd [:pass :rm :-f path]}))
+  (local result (run {:cmd [:pass :rm :-f path]}))
+  (M.invalidate-password-list)
+  result)
 
 (fn M.disable-backup-options []
   "Disables the neovim options that could leak the password into a text file"

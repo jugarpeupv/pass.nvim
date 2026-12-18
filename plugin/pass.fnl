@@ -24,26 +24,46 @@
   (table.remove elems 1)
   elems)
 
+(fn ensure-unlocked []
+  "Synchronously ensure the store GPG key is unlocked. Used by commands
+   that decrypt an entry immediately. Returns false on failure."
+  (if (utils.verify-gpg-auth)
+    true
+    (do
+      (utils.debug "GPG key locked. Attempting to unlock...")
+      (local ok? (utils.unlock-gpg-key))
+      (when (not ok?)
+        (utils.error "Failed to unlock GPG key."))
+      ok?)))
+
+(fn unlock-in-background []
+  "Kick off a non-blocking GPG unlock so the key is ready by the time
+   the user copies or edits, without delaying the picker."
+  (utils.unlock-gpg-async (fn [ok?]
+                            (when (not ok?)
+                              (utils.error "Failed to unlock GPG key.")))))
+
 (fn command-handler [{: args : fargs}]
   (local cmd (. fargs 1))
   (local path (table.concat (tail fargs) " "))
 
-  (when (not (utils.verify-gpg-auth))
-    (utils.debug "GPG key locked. Attempting to unlock...")
-    (when (not (utils.unlock-gpg-key))
-      (utils.error "Failed to unlock GPG key.")
-      (lua :return)))
-
   (case cmd
-    :copy (pass.copy {:text path})
-    :edit (pass.edit nil {:text path})
+    :copy (when (ensure-unlocked)
+            (pass.copy {:text path}))
+    :edit (when (ensure-unlocked)
+            (pass.edit nil {:text path}))
     :insert (if (= path "")
-              (pass.insert {:finder {:filter {:pattern path}}})
-              (pass.edit nil {:text path}))
+              (do
+                (unlock-in-background)
+                (pass.insert {:finder {:filter {:pattern path}}}))
+              (when (ensure-unlocked)
+                (pass.edit nil {:text path})))
     :delete (pass.delete nil {:text path})
     :rename (pass.rename nil {:text path})
     :log (pass.log)
-    _ (pass.open args)))
+    _ (do
+        (unlock-in-background)
+        (pass.open args))))
 
 (vim.api.nvim_create_user_command :Pass command-handler {:nargs :*
                                                          : complete})

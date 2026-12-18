@@ -52,29 +52,56 @@ local function tail(arr)
   table.remove(elems, 1)
   return elems
 end
-local function command_handler(_7_)
-  local args = _7_.args
-  local fargs = _7_.fargs
-  local cmd = fargs[1]
-  local path = table.concat(tail(fargs), " ")
-  if not utils["verify-gpg-auth"]() then
+local function ensure_unlocked()
+  if utils["verify-gpg-auth"]() then
+    return true
+  else
     utils.debug("GPG key locked. Attempting to unlock...")
-    if not utils["unlock-gpg-key"]() then
+    local ok_3f = utils["unlock-gpg-key"]()
+    if not ok_3f then
       utils.error("Failed to unlock GPG key.")
-      return
     else
     end
-  else
+    return ok_3f
   end
+end
+local function unlock_in_background()
+  local function _9_(ok_3f)
+    if not ok_3f then
+      return utils.error("Failed to unlock GPG key.")
+    else
+      return nil
+    end
+  end
+  return utils["unlock-gpg-async"](_9_)
+end
+local function command_handler(_11_)
+  local args = _11_.args
+  local fargs = _11_.fargs
+  local cmd = fargs[1]
+  local path = table.concat(tail(fargs), " ")
   if (cmd == "copy") then
-    return pass.copy({text = path})
+    if ensure_unlocked() then
+      return pass.copy({text = path})
+    else
+      return nil
+    end
   elseif (cmd == "edit") then
-    return pass.edit(nil, {text = path})
+    if ensure_unlocked() then
+      return pass.edit(nil, {text = path})
+    else
+      return nil
+    end
   elseif (cmd == "insert") then
     if (path == "") then
+      unlock_in_background()
       return pass.insert({finder = {filter = {pattern = path}}})
     else
-      return pass.edit(nil, {text = path})
+      if ensure_unlocked() then
+        return pass.edit(nil, {text = path})
+      else
+        return nil
+      end
     end
   elseif (cmd == "delete") then
     return pass.delete(nil, {text = path})
@@ -84,6 +111,7 @@ local function command_handler(_7_)
     return pass.log()
   else
     local _ = cmd
+    unlock_in_background()
     return pass.open(args)
   end
 end

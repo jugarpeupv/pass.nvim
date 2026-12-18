@@ -69,6 +69,20 @@
                        (: :wait))]
          (= result.code 0))))
 
+(fn M.unlock-gpg-async [on-done]
+  "Non-blocking GPG unlock: prompt for the store key in the background
+   (via pinentry) without delaying the picker. Invokes on-done with
+   true on success, false on failure."
+  (local ids (get-gpg-ids))
+  (if (vim.tbl_isempty ids)
+    (on-done true)
+    (let [key-id (vim.trim (. ids 1))]
+      (vim.system [:gpg :--clearsign :--quiet :--no-tty :--default-key key-id]
+                  {:text true
+                   :stdin "unlock check"}
+                  (fn [result]
+                    (on-done (= result.code 0)))))))
+
 (fn M.get-password-store-dir []
   (let [dir (or vim.env.PASSWORD_STORE_DIR
                 (.. vim.env.HOME "/.password-store/"))]

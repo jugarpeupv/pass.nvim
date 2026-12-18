@@ -75,6 +75,18 @@ M["unlock-gpg-key"] = function()
     return (result.code == 0)
   end
 end
+M["unlock-gpg-async"] = function(on_done)
+  local ids = get_gpg_ids()
+  if vim.tbl_isempty(ids) then
+    return on_done(true)
+  else
+    local key_id = vim.trim(ids[1])
+    local function _11_(result)
+      return on_done((result.code == 0))
+    end
+    return vim.system({"gpg", "--clearsign", "--quiet", "--no-tty", "--default-key", key_id}, {text = true, stdin = "unlock check"}, _11_)
+  end
+end
 M["get-password-store-dir"] = function()
   local dir = (vim.env.PASSWORD_STORE_DIR or (vim.env.HOME .. "/.password-store/"))
   if (dir:sub(-1) == "/") then
@@ -112,10 +124,10 @@ M["list-passwords"] = function()
   if (password_list_cache == nil) then
     local store_dir = M["get-password-store-dir"]()
     local items = {}
-    local function _16_(file)
+    local function _18_(file)
       return table.insert(items, password_item(store_dir, file))
     end
-    walk_passwords(store_dir, _16_)
+    walk_passwords(store_dir, _18_)
     password_list_cache = items
   else
   end
@@ -127,26 +139,26 @@ M["invalidate-password-list"] = function()
 end
 M["password-finder"] = function(_opts, _ctx)
   if (password_list_cache == nil) then
-    local function _18_(cb)
+    local function _20_(cb)
       local store_dir = M["get-password-store-dir"]()
       local items = {}
-      local function _19_(file)
+      local function _21_(file)
         local item = password_item(store_dir, file)
         table.insert(items, item)
         return cb(item)
       end
-      walk_passwords(store_dir, _19_)
+      walk_passwords(store_dir, _21_)
       password_list_cache = items
       return nil
     end
-    return _18_
+    return _20_
   else
     return password_list_cache
   end
 end
-local function run(_21_)
-  local cmd = _21_.cmd
-  local stdin = _21_.stdin
+local function run(_23_)
+  local cmd = _23_.cmd
+  local stdin = _23_.stdin
   local result = vim.system(cmd, {text = true, stdin = stdin}):wait()
   if (result.code == 0) then
     return result.stdout:gsub("\n$", "")
